@@ -1,0 +1,36 @@
+{% extends 'base.html' %}
+{% load crispy_forms_tags %}
+
+{% block title %}Операция с оборудованием{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h4>{{ equipment.name }}</h4>
+                <p class="mb-0">
+                    Текущий статус: 
+                    {% if equipment.status == 'in_stock' %}
+                        <span class="badge bg-success">{{ equipment.get_status_display }}</span>
+                    {% elif equipment.status == 'in_use' %}
+                        <span class="badge bg-warning text-dark">{{ equipment.get_status_display }}</span>
+                    {% else %}
+                        <span class="badge bg-secondary">{{ equipment.get_status_display }}</span>
+                    {% endif %}
+                </p>
+            </div>
+            <div class="card-body">
+                <form method="post">
+                    {% csrf_token %}
+                    {{ form|crispy }}
+                    <div class="mt-3">
+                        <button type="submit" class="btn btn-primary">Выполнить</button>
+                        <a href="{% url 'equipment-detail' equipment.pk %}" class="btn btn-secondary">Отмена</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,21 @@
+<component name="InspectionProjectProfileManager">
+  <profile version="1.0">
+    <option name="myName" value="Project Default" />
+    <inspection_tool class="PyPackageRequirementsInspection" enabled="true" level="WARNING" enabled_by_default="true">
+      <option name="ignoredPackages">
+        <list>
+          <option value="djangorestframework" />
+          <option value="Pillow" />
+          <option value="django-filter" />
+          <option value="django-crispy-forms" />
+          <option value="crispy-bootstrap5" />
+          <option value="django-cors-headers" />
+          <option value="drf-yasg" />
+          <option value="qrcode" />
+          <option value="python-barcode" />
+          <option value="django-widget-tweaks" />
+        </list>
+      </option>
+    </inspection_tool>
+  </profile>
+</component>

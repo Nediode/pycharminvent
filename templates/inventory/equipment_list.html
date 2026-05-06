@@ -1,0 +1,87 @@
+{% extends 'base.html' %}
+
+{% block title %}Список оборудования{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2>Оборудование</h2>
+    <a href="{% url 'equipment-create' %}" class="btn btn-success">
+        <i class="bi bi-plus-circle"></i> Добавить
+    </a>
+</div>
+
+<form method="get" class="row g-3 mb-3">
+    <div class="col-auto">
+        <input type="text" name="q" class="form-control"
+               placeholder="Поиск по названию или инв. номеру"
+               value="{{ request.GET.q }}">
+    </div>
+    <div class="col-auto">
+        <button type="submit" class="btn btn-primary">Найти</button>
+    </div>
+    {% if request.GET.q %}
+    <div class="col-auto">
+        <a href="{% url 'equipment-list' %}" class="btn btn-outline-secondary">Сбросить</a>
+    </div>
+    {% endif %}
+</form>
+
+<div class="table-responsive">
+    <table class="table table-hover">
+        <thead>
+            <tr>
+                <th>Название</th>
+                <th>Инв. номер</th>
+                <th>Категория</th>
+                <th>Статус</th>
+                <th>Местоположение</th>
+                <th>Действия</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in equipment_list %}
+            <tr>
+                <td>
+                    <a href="{% url 'equipment-detail' item.pk %}">{{ item.name }}</a>
+                </td>
+                <td>{{ item.inventory_number }}</td>
+                <td>{{ item.category.name|default:"-" }}</td>
+                <td>
+                    {% if item.status == 'in_stock' %}
+                        <span class="badge bg-success">{{ item.get_status_display }}</span>
+                    {% elif item.status == 'in_use' %}
+                        <span class="badge bg-warning text-dark">{{ item.get_status_display }}</span>
+                    {% elif item.status == 'maintenance' %}
+                        <span class="badge bg-info">{{ item.get_status_display }}</span>
+                    {% else %}
+                        <span class="badge bg-secondary">{{ item.get_status_display }}</span>
+                    {% endif %}
+                </td>
+                <td>{{ item.location|default:"-" }}</td>
+                <td>
+                    <a href="{% url 'equipment-checkout' item.pk %}"
+                       class="btn btn-sm btn-outline-primary"
+                       title="Выдать/Принять">
+                        <i class="bi bi-arrow-left-right"></i>
+                    </a>
+                    <a href="{% url 'equipment-update' item.pk %}"
+                       class="btn btn-sm btn-outline-secondary"
+                       title="Редактировать">
+                        <i class="bi bi-pencil"></i>
+                    </a>
+                </td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="6" class="text-center">
+                    Оборудование не найдено.
+                    <a href="{% url 'equipment-create' %}">Добавить первое</a>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+{% include 'includes/pagination.html' %}
+{% endblock %}

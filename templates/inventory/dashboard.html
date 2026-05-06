@@ -1,0 +1,75 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Главная панель{% endblock %}
+{% block content %}
+<h2 class="mb-4">Панель управления инвентарем</h2>
+
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card text-white bg-primary mb-3">
+            <div class="card-body">
+                <h5 class="card-title">{{ total_equipment }}</h5>
+                <p class="card-text">Всего единиц</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-white bg-success mb-3">
+            <div class="card-body">
+                <h5 class="card-title">{{ in_stock_count }}</h5>
+                <p class="card-text">В наличии</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-white bg-warning mb-3">
+            <div class="card-body">
+                <h5 class="card-title">{{ in_use_count }}</h5>
+                <p class="card-text">Используется</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-6">
+        <canvas id="categoryChart" width="400" height="400"></canvas>
+    </div>
+    <div class="col-md-6">
+        <h5>Последние операции</h5>
+        <table class="table table-sm table-striped">
+            <thead>
+                <tr><th>Время</th><th>Оборудование</th><th>Действие</th></tr>
+            </thead>
+            <tbody>
+                {% for log in recent_logs %}
+                <tr>
+                    <td>{{ log.timestamp|date:"d.m H:i" }}</td>
+                    <td>{{ log.equipment.name }}</td>
+                    <td>{{ log.get_action_display }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="3">Операций пока нет</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    const ctx = document.getElementById('categoryChart').getContext('2d');
+    new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+            labels: [{% for label in category_labels %}'{{ label|escapejs }}',{% endfor %}],
+            datasets: [{
+                label: 'Количество по категориям',
+                data: [{% for data in category_data %}{{ data }},{% endfor %}],
+                borderWidth: 1
+            }]
+        }
+    });
+</script>
+{% endblock %}

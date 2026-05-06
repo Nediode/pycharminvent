@@ -1,0 +1,112 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ equipment.name }}{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-4">
+        {% if equipment.image %}
+            <img src="{{ equipment.image.url }}" class="img-fluid rounded mb-3" alt="{{ equipment.name }}">
+        {% else %}
+            <div class="bg-light p-5 text-center rounded mb-3">
+                <i class="bi bi-image" style="font-size: 3rem;"></i>
+                <p class="mt-2">Нет изображения</p>
+            </div>
+        {% endif %}
+
+        <div class="card mb-3">
+            <div class="card-body">
+                <h5 class="card-title">Действия</h5>
+                <a href="{% url 'equipment-checkout' equipment.pk %}" class="btn btn-primary w-100 mb-2">
+                    <i class="bi bi-arrow-left-right"></i> Выдача / Возврат
+                </a>
+                <a href="{% url 'equipment-update' equipment.pk %}" class="btn btn-outline-secondary w-100">
+                    <i class="bi bi-pencil"></i> Редактировать
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-8">
+        <h2>{{ equipment.name }}</h2>
+
+        <table class="table table-bordered">
+            <tr>
+                <th style="width: 30%">Инвентарный номер</th>
+                <td>{{ equipment.inventory_number }}</td>
+            </tr>
+            <tr>
+                <th>Серийный номер</th>
+                <td>{{ equipment.serial_number|default:"-" }}</td>
+            </tr>
+            <tr>
+                <th>Категория</th>
+                <td>{{ equipment.category|default:"-" }}</td>
+            </tr>
+            <tr>
+                <th>Статус</th>
+                <td>
+                    {% if equipment.status == 'in_stock' %}
+                        <span class="badge bg-success">{{ equipment.get_status_display }}</span>
+                    {% elif equipment.status == 'in_use' %}
+                        <span class="badge bg-warning text-dark">{{ equipment.get_status_display }}</span>
+                    {% elif equipment.status == 'maintenance' %}
+                        <span class="badge bg-info">{{ equipment.get_status_display }}</span>
+                    {% else %}
+                        <span class="badge bg-secondary">{{ equipment.get_status_display }}</span>
+                    {% endif %}
+                </td>
+            </tr>
+            <tr>
+                <th>Ответственный</th>
+                <td>
+
+    <td>
+    {% if equipment.responsible %}
+        {{ equipment.responsible.get_full_name|default:equipment.responsible.username }}
+    {% else %}
+        Не назначен
+    {% endif %}
+    </td>
+</td>
+            </tr>
+            <tr>
+                <th>Местоположение</th>
+                <td>{{ equipment.location|default:"-" }}</td>
+            </tr>
+            <tr>
+                <th>Дата покупки</th>
+                <td>{{ equipment.purchase_date|date:"d.m.Y"|default:"-" }}</td>
+            </tr>
+            <tr>
+                <th>Стоимость</th>
+                <td>{% if equipment.cost %}{{ equipment.cost }} руб.{% else %}-{% endif %}</td>
+            </tr>
+            <tr>
+                <th>Примечания</th>
+                <td>{{ equipment.notes|linebreaks|default:"-" }}</td>
+            </tr>
+        </table>
+
+        <h4 class="mt-4">История операций</h4>
+        <div class="list-group">
+            {% for log in logs %}
+            <div class="list-group-item">
+                <div class="d-flex w-100 justify-content-between">
+                    <h6 class="mb-1">{{ log.get_action_display }}</h6>
+                    <small>{{ log.timestamp|date:"d.m.Y H:i" }}</small>
+                </div>
+                <p class="mb-1">
+                    <i class="bi bi-person"></i> {{ log.user.get_full_name|default:log.user.username|default:"Система" }}
+                    {% if log.notes %}
+                        <br><i class="bi bi-chat"></i> {{ log.notes }}
+                    {% endif %}
+                </p>
+            </div>
+            {% empty %}
+            <p class="text-muted">История операций отсутствует.</p>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}
