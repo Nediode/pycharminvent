@@ -14,14 +14,27 @@
             </div>
         {% endif %}
 
+        {% if equipment.qr_code %}
+        <div class="card mb-3">
+            <div class="card-body text-center">
+                <h6 class="card-title">QR-код</h6>
+                <img src="{{ equipment.qr_code.url }}" class="img-fluid" alt="QR-код" style="max-width: 200px;">
+                <p class="small text-muted mt-2">Отсканируйте для быстрого доступа</p>
+            </div>
+        </div>
+        {% endif %}
+
         <div class="card mb-3">
             <div class="card-body">
                 <h5 class="card-title">Действия</h5>
                 <a href="{% url 'equipment-checkout' equipment.pk %}" class="btn btn-primary w-100 mb-2">
                     <i class="bi bi-arrow-left-right"></i> Выдача / Возврат
                 </a>
-                <a href="{% url 'equipment-update' equipment.pk %}" class="btn btn-outline-secondary w-100">
+                <a href="{% url 'equipment-update' equipment.pk %}" class="btn btn-outline-secondary w-100 mb-2">
                     <i class="bi bi-pencil"></i> Редактировать
+                </a>
+                <a href="{% url 'request-create' %}?equipment={{ equipment.pk }}" class="btn btn-outline-info w-100">
+                    <i class="bi bi-send"></i> Подать заявку
                 </a>
             </div>
         </div>
@@ -58,17 +71,14 @@
                 </td>
             </tr>
             <tr>
-                <th>Ответственный</th>
+                <th>Ответственный сотрудник</th>
                 <td>
-
-    <td>
-    {% if equipment.responsible %}
-        {{ equipment.responsible.get_full_name|default:equipment.responsible.username }}
-    {% else %}
-        Не назначен
-    {% endif %}
-    </td>
-</td>
+                    {% if equipment.responsible_employee %}
+                        {{ equipment.responsible_employee.get_full_name }}
+                    {% else %}
+                        Не назначен
+                    {% endif %}
+                </td>
             </tr>
             <tr>
                 <th>Местоположение</th>
@@ -97,7 +107,17 @@
                     <small>{{ log.timestamp|date:"d.m.Y H:i" }}</small>
                 </div>
                 <p class="mb-1">
-                    <i class="bi bi-person"></i> {{ log.user.get_full_name|default:log.user.username|default:"Система" }}
+                    <i class="bi bi-person"></i>
+                    {% if log.user %}
+                        {{ log.user.get_full_name|default:log.user.username }}
+                    {% else %}
+                        Система
+                    {% endif %}
+
+                    {% if log.new_responsible_employee %}
+                        <br><i class="bi bi-person-check"></i> Сотрудник: {{ log.new_responsible_employee.get_full_name }}
+                    {% endif %}
+
                     {% if log.notes %}
                         <br><i class="bi bi-chat"></i> {{ log.notes }}
                     {% endif %}

@@ -3,12 +3,27 @@ from . import views
 
 urlpatterns = [
     path('', views.DashboardView.as_view(), name='dashboard'),
+
+    # Оборудование
     path('equipment/', views.EquipmentListView.as_view(), name='equipment-list'),
     path('equipment/<int:pk>/', views.EquipmentDetailView.as_view(), name='equipment-detail'),
     path('equipment/create/', views.EquipmentCreateView.as_view(), name='equipment-create'),
     path('equipment/<int:pk>/update/', views.EquipmentUpdateView.as_view(), name='equipment-update'),
     path('equipment/<int:pk>/checkout/', views.CheckoutView.as_view(), name='equipment-checkout'),
+
+    # Категории
     path('categories/', views.CategoryListView.as_view(), name='category-list'),
+
+    # История
     path('logs/', views.LogListView.as_view(), name='log-list'),
-    path('categories/create/', views.category_create_ajax, name='category-create'),
+
+    # Сотрудники
+    path('employees/', views.EmployeeListView.as_view(), name='employee-list'),
+    path('employees/create/', views.EmployeeCreateView.as_view(), name='employee-create'),
+    path('employees/<int:pk>/update/', views.EmployeeUpdateView.as_view(), name='employee-update'),
+
+    # Заявки
+    path('requests/', views.EquipmentRequestListView.as_view(), name='request-list'),
+    path('requests/create/', views.EquipmentRequestCreateView.as_view(), name='request-create'),
+    path('requests/<int:pk>/process/', views.EquipmentRequestProcessView.as_view(), name='request-process'),
 ]
