@@ -1,0 +1,76 @@
+{% extends 'base.html' %}
+
+{% block title %}Заявки{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2>Заявки на оборудование</h2>
+    <a href="{% url 'request-create' %}" class="btn btn-success">
+        <i class="bi bi-plus-circle"></i> Новая заявка
+    </a>
+</div>
+
+<div class="table-responsive">
+    <table class="table table-hover">
+        <thead>
+            <tr>
+                <th>№</th>
+                <th>Оборудование</th>
+                <th>Сотрудник</th>
+                <th>Статус</th>
+                <th>Дата</th>
+                <th>Действия</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for req in requests %}
+            <tr>
+                <td>{{ req.id }}</td>
+                <td>
+                    <a href="{% url 'equipment-detail' req.equipment.pk %}">{{ req.equipment.name }}</a>
+                </td>
+                <td>{{ req.employee.get_full_name }}</td>
+                <td>
+                    {% if req.status == 'pending' %}
+                        <span class="badge bg-warning text-dark">{{ req.get_status_display }}</span>
+                    {% elif req.status == 'approved' %}
+                        <span class="badge bg-success">{{ req.get_status_display }}</span>
+                    {% elif req.status == 'rejected' %}
+                        <span class="badge bg-danger">{{ req.get_status_display }}</span>
+                    {% else %}
+                        <span class="badge bg-info">{{ req.get_status_display }}</span>
+                    {% endif %}
+                </td>
+                <td>{{ req.request_date|date:"d.m.Y H:i" }}</td>
+                <td>
+                    {% if user.is_superuser and req.status == 'pending' %}
+                    <form method="post" action="{% url 'request-process' req.pk %}" style="display:inline;">
+                        {% csrf_token %}
+                        <button type="submit" name="action" value="approve" class="btn btn-sm btn-success">
+                            <i class="bi bi-check-lg"></i> Одобрить
+                        </button>
+                        <button type="submit" name="action" value="reject" class="btn btn-sm btn-danger">
+                            <i class="bi bi-x-lg"></i> Отклонить
+                        </button>
+                    </form>
+                    {% elif user.is_superuser and req.status == 'approved' %}
+                    <form method="post" action="{% url 'request-process' req.pk %}" style="display:inline;">
+                        {% csrf_token %}
+                        <button type="submit" name="action" value="complete" class="btn btn-sm btn-primary">
+                            <i class="bi bi-box-arrow-right"></i> Выдать
+                        </button>
+                    </form>
+                    {% endif %}
+                </td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="6" class="text-center">Заявок нет</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+{% include 'includes/pagination.html' %}
+{% endblock %}
