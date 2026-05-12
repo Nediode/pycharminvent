@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>QR-наклейки</title>
+    <style>
+        @media print {
+            @page {
+                size: A4;
+                margin: 10mm;
+            }
+            body { -webkit-print-color-adjust: exact; }
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: Arial, sans-serif;
+            padding: 20px;
+        }
+
+        .labels-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10mm;
+            page-break-after: always;
+        }
+
+        .label {
+            border: 2px dashed #ccc;
+            padding: 10mm;
+            text-align: center;
+            break-inside: avoid;
+            height: 80mm;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .label img {
+            max-width: 120px;
+            max-height: 120px;
+            margin-bottom: 10px;
+        }
+
+        .label .name {
+            font-size: 14px;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+
+        .label .inv-number {
+            font-size: 16px;
+            font-weight: bold;
+            color: #333;
+        }
+
+        .label .info {
+            font-size: 11px;
+            color: #666;
+            margin-top: 5px;
+        }
+
+        .no-print {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            z-index: 1000;
+        }
+
+        .print-btn {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            font-size: 16px;
+            cursor: pointer;
+            border-radius: 5px;
+        }
+
+        .print-btn:hover {
+            background: #0056b3;
+        }
+    </style>
+</head>
+<body>
+    <div class="no-print">
+        <button class="print-btn" onclick="window.print()">
+            🖨️ Печать наклеек
+        </button>
+        <button class="print-btn" onclick="window.close()" style="background: #6c757d;">
+            ✖ Закрыть
+        </button>
+    </div>
+
+    <div class="labels-grid">
+        {% for equipment in equipment_list %}
+        <div class="label">
+            {% if equipment.qr_code %}
+                <img src="{{ equipment.qr_code.url }}" alt="QR">
+            {% else %}
+                <p>QR-код не создан</p>
+            {% endif %}
+            <div class="name">{{ equipment.name|truncatechars:30 }}</div>
+            <div class="inv-number">{{ equipment.inventory_number }}</div>
+            <div class="info">
+                Скан: {{ equipment.serial_number|default:"-" }}<br>
+                {{ equipment.location|default:"" }}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</body>
+</html>

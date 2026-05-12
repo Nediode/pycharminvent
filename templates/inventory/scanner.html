@@ -1,0 +1,223 @@
+{% extends 'base.html' %}
+
+{% block title %}Сканер QR-кодов{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-lg-6 mx-auto">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">
+                    <i class="bi bi-qr-code-scan"></i> Сканирование QR-кода
+                </h5>
+            </div>
+            <div class="card-body text-center">
+                <!-- Выбор способа сканирования -->
+                <div class="mb-4">
+                    <button id="useCameraBtn" class="btn btn-primary btn-lg me-2">
+                        <i class="bi bi-camera"></i> Камера
+                    </button>
+                    <button id="useFileBtn" class="btn btn-outline-primary btn-lg">
+                        <i class="bi bi-upload"></i> Загрузить фото QR
+                    </button>
+                </div>
+
+                <!-- Камера (работает только на ПК или HTTPS) -->
+                <div id="camera-section" style="display: none;">
+                    <div id="reader" style="width: 100%; max-width: 400px; margin: 0 auto;"></div>
+                    <button id="stopScan" class="btn btn-danger mt-2" style="display: none;">
+                        <i class="bi bi-stop-circle"></i> Остановить
+                    </button>
+                </div>
+
+                <!-- Загрузка файла (работает везде) -->
+                <div id="file-section" style="display: none;">
+                    <div class="card bg-light">
+                        <div class="card-body">
+                            <h6><i class="bi bi-image"></i> Загрузите фото QR-кода</h6>
+                            <input type="file" id="qr-file" accept="image/*" capture="environment"
+                                   class="form-control mb-2">
+                            <small class="text-muted">
+                                Сфотографируйте QR-код на телефон или загрузите скриншот
+                            </small>
+                            <div id="file-result" class="mt-3" style="display: none;">
+                                <div class="alert alert-success">
+                                    <i class="bi bi-check-circle"></i> QR-код распознан!
+                                </div>
+                                <a id="open-equipment-file" href="#" class="btn btn-success w-100">
+                                    <i class="bi bi-box-arrow-in-right"></i> Открыть карточку
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Результат -->
+                <div id="scan-result" class="mt-3" style="display: none;">
+                    <div class="alert alert-success">
+                        <i class="bi bi-check-circle"></i> QR-код обнаружен!
+                        <div id="result-text" class="mt-2"></div>
+                    </div>
+                    <a id="open-equipment" href="#" class="btn btn-primary w-100">
+                        <i class="bi bi-box-arrow-in-right"></i> Открыть карточку оборудования
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <div class="card mt-3">
+            <div class="card-body">
+                <h6><i class="bi bi-info-circle"></i> Инструкция</h6>
+                <ul class="small mb-0">
+                    <li><strong>На телефоне:</strong> нажмите "Загрузить фото QR" и сфотографируйте QR-код</li>
+                    <li><strong>На ПК:</strong> можно использовать камеру или загрузить фото</li>
+                    <li>После распознавания откроется карточка оборудования</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script>
+    let html5QrCode;
+
+    // === Кнопки выбора режима ===
+    document.getElementById('useCameraBtn').addEventListener('click', function() {
+        document.getElementById('camera-section').style.display = 'block';
+        document.getElementById('file-section').style.display = 'none';
+        document.getElementById('useCameraBtn').classList.add('btn-primary');
+        document.getElementById('useCameraBtn').classList.remove('btn-outline-primary');
+        document.getElementById('useFileBtn').classList.remove('btn-primary');
+        document.getElementById('useFileBtn').classList.add('btn-outline-primary');
+        startCamera();
+    });
+
+    document.getElementById('useFileBtn').addEventListener('click', function() {
+        document.getElementById('file-section').style.display = 'block';
+        document.getElementById('camera-section').style.display = 'none';
+        document.getElementById('useFileBtn').classList.add('btn-primary');
+        document.getElementById('useFileBtn').classList.remove('btn-outline-primary');
+        document.getElementById('useCameraBtn').classList.remove('btn-primary');
+        document.getElementById('useCameraBtn').classList.add('btn-outline-primary');
+        if (html5QrCode) stopCamera();
+    });
+
+    // === Работа с камерой ===
+    function startCamera() {
+        document.getElementById('stopScan').style.display = 'inline-block';
+        document.getElementById('scan-result').style.display = 'none';
+
+        html5QrCode = new Html5Qrcode("reader");
+        const config = { fps: 10, qrbox: { width: 250, height: 250 } };
+
+        html5QrCode.start(
+            { facingMode: "environment" },
+            config,
+            onScanSuccess,
+            onScanError
+        ).catch(err => {
+            document.getElementById('stopScan').style.display = 'none';
+            // Если камера не поддерживается, предлагаем загрузить файл
+            if (err.includes('not supported') || err.includes('NotAllowedError')) {
+                alert('Камера недоступна в этом браузере. Пожалуйста, используйте "Загрузить фото QR".\n\nНа телефоне это работает лучше!');
+                document.getElementById('useFileBtn').click();
+            } else {
+                alert('Ошибка: ' + err);
+            }
+        });
+    }
+
+    function stopCamera() {
+        if (html5QrCode) {
+            html5QrCode.stop().then(() => {
+                html5QrCode.clear();
+                document.getElementById('stopScan').style.display = 'none';
+            }).catch(err => console.log(err));
+        }
+    }
+
+    document.getElementById('stopScan').addEventListener('click', stopCamera);
+
+    // === Обработка результата сканирования ===
+    function processQRText(decodedText) {
+        const urlMatch = decodedText.match(/URL:(http:\/\/[^\s]+)/);
+        const invMatch = decodedText.match(/INV:([^\n]+)/);
+        const nameMatch = decodedText.match(/NAME:([^\n]+)/);
+
+        let resultHtml = '';
+        if (invMatch) resultHtml += '<strong>Инв. номер:</strong> ' + invMatch[1] + '<br>';
+        if (nameMatch) resultHtml += '<strong>Название:</strong> ' + nameMatch[1] + '<br>';
+
+        document.getElementById('result-text').innerHTML = resultHtml;
+        document.getElementById('scan-result').style.display = 'block';
+
+        if (urlMatch) {
+            const url = urlMatch[1].replace('127.0.0.1', window.location.hostname);
+            document.getElementById('open-equipment').href = url;
+            setTimeout(() => { window.location.href = url; }, 2000);
+        }
+    }
+
+    function onScanSuccess(decodedText) {
+        processQRText(decodedText);
+        stopCamera();
+    }
+
+    function onScanError(error) {
+        // Игнорируем промежуточные ошибки сканирования
+    }
+
+    // === Загрузка файла (работает на телефоне!) ===
+    document.getElementById('qr-file').addEventListener('change', function(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = function(event) {
+            const img = new Image();
+            img.onload = function() {
+                const canvas = document.createElement('canvas');
+                const context = canvas.getContext('2d');
+                canvas.width = img.width;
+                canvas.height = img.height;
+                context.drawImage(img, 0, 0, img.width, img.height);
+
+                const imageData = context.getImageData(0, 0, canvas.width, canvas.height);
+                const code = jsQR(imageData.data, canvas.width, canvas.height);
+
+                if (code) {
+                    const decoded = code.data;
+                    document.getElementById('file-result').style.display = 'block';
+                    processQRFileText(decoded);
+                } else {
+                    alert('QR-код не найден на изображении. Попробуйте другое фото.');
+                }
+            };
+            img.src = event.target.result;
+        };
+        reader.readAsDataURL(file);
+    });
+
+    function processQRFileText(decodedText) {
+        const urlMatch = decodedText.match(/URL:(http:\/\/[^\s]+)/);
+        const invMatch = decodedText.match(/INV:([^\n]+)/);
+        const nameMatch = decodedText.match(/NAME:([^\n]+)/);
+
+        let resultHtml = '';
+        if (invMatch) resultHtml += '<strong>Инв. номер:</strong> ' + invMatch[1] + '<br>';
+        if (nameMatch) resultHtml += '<strong>Название:</strong> ' + nameMatch[1];
+
+        document.getElementById('file-result').querySelector('.alert').innerHTML =
+            '<i class="bi bi-check-circle"></i> QR-код распознан!<br>' + resultHtml;
+
+        if (urlMatch) {
+            const url = urlMatch[1].replace('127.0.0.1', window.location.hostname);
+            document.getElementById('open-equipment-file').href = url;
+            setTimeout(() => { window.location.href = url; }, 2000);
+        }
+    }
+</script>
+<!-- Библиотека для распознавания QR с фото -->
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+{% endblock %}

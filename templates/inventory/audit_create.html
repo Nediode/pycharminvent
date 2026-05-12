@@ -1,0 +1,37 @@
+{% extends 'base.html' %}
+
+{% block title %}Новая инвентаризация{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h4>Новая инвентаризационная проверка</h4>
+            </div>
+            <div class="card-body">
+                <form method="post">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label class="form-label">Название проверки</label>
+                        <input type="text" name="name" class="form-control" 
+                               value="Инвентаризация от {% now 'd.m.Y' %}">
+                        <small class="text-muted">Оставьте по умолчанию или укажите своё</small>
+                    </div>
+                    
+                    <div class="alert alert-info">
+                        <i class="bi bi-info-circle"></i>
+                        Будет создана новая проверка, в которую автоматически добавится 
+                        <strong>всё оборудование</strong> из системы.
+                    </div>
+                    
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="bi bi-play-circle"></i> Начать инвентаризацию
+                    </button>
+                    <a href="{% url 'audit-list' %}" class="btn btn-secondary w-100 mt-2">Отмена</a>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

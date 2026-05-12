@@ -1,0 +1,67 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ audit.name }}{% endblock %}
+
+{% block content %}
+<h2>{{ audit.name }}</h2>
+
+<div class="progress mb-3" style="height: 25px;">
+    <div class="progress-bar" style="width: {{ audit.progress_percent }}%">
+        {{ audit.progress_percent }}% ({{ audit.checked_items }}/{{ audit.total_items }})
+    </div>
+</div>
+
+<p>
+    Найдено: {{ audit.found_items }} |
+    Отсутствует: {{ audit.missing_items }} |
+    Осталось: {{ audit.total_items|add:"-audit.checked_items" }}
+</p>
+
+<table class="table table-sm">
+    <thead>
+        <tr>
+            <th>Оборудование</th>
+            <th>Инв. номер</th>
+            <th>Статус</th>
+            <th>Действие</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for item in items %}
+        <tr>
+            <td>{{ item.equipment.name }}</td>
+            <td>{{ item.equipment.inventory_number }}</td>
+            <td>
+                {% if item.checked %}
+                    {% if item.is_present %}
+                        <span class="badge bg-success">Найден</span>
+                    {% else %}
+                        <span class="badge bg-danger">Отсутствует</span>
+                    {% endif %}
+                {% else %}
+                    <span class="badge bg-secondary">Не проверен</span>
+                {% endif %}
+            </td>
+            <td>
+                {% if not item.checked %}
+                <form method="post" action="{% url 'audit-check' audit.pk item.pk %}" style="display:inline;">
+                    {% csrf_token %}
+                    <input type="hidden" name="is_present" value="true">
+                    <button class="btn btn-success btn-sm">Найден</button>
+                </form>
+                <form method="post" action="{% url 'audit-check' audit.pk item.pk %}" style="display:inline;">
+                    {% csrf_token %}
+                    <input type="hidden" name="is_present" value="false">
+                    <button class="btn btn-danger btn-sm">Отсутствует</button>
+                </form>
+                {% else %}
+                <small>{{ item.checked_date|date:"d.m H:i" }}</small>
+                {% endif %}
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+<a href="{% url 'audit-list' %}" class="btn btn-secondary">Назад к списку</a>
+{% endblock %}

@@ -1,0 +1,134 @@
+{% extends 'base.html' %}
+
+{% block title %}Отчеты{% endblock %}
+
+{% block content %}
+<h2 class="mb-4">📊 Отчеты и статистика</h2>
+
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card text-white bg-primary">
+            <div class="card-body text-center">
+                <h3>{{ status_stats|length }}</h3>
+                <small>Категорий статусов</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-white bg-success">
+            <div class="card-body text-center">
+                <h3>{{ total_cost|floatformat:0 }} ₽</h3>
+                <small>Общая стоимость</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-white bg-warning">
+            <div class="card-body text-center">
+                <h3>{{ without_qr }}</h3>
+                <small>Без QR-кодов</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-white bg-info">
+            <div class="card-body text-center">
+                <h3>{{ recent_logs|length }}</h3>
+                <small>Операций (последние)</small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <!-- Распределение по статусам -->
+    <div class="col-md-6 mb-3">
+        <div class="card">
+            <div class="card-header"><h5>По статусам</h5></div>
+            <div class="card-body">
+                <table class="table table-sm">
+                    {% for label, count in status_stats.items %}
+                    <tr>
+                        <td>{{ label }}</td>
+                        <td><strong>{{ count }}</strong></td>
+                    </tr>
+                    {% endfor %}
+                </table>
+            </div>
+        </div>
+    </div>
+    
+    <!-- По категориям -->
+    <div class="col-md-6 mb-3">
+        <div class="card">
+            <div class="card-header"><h5>По категориям</h5></div>
+            <div class="card-body">
+                <table class="table table-sm">
+                    {% for cat in category_stats %}
+                    <tr>
+                        <td>{{ cat.name }}</td>
+                        <td><strong>{{ cat.count }}</strong></td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="2">Нет категорий</td></tr>
+                    {% endfor %}
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Топ сотрудников -->
+<div class="card mb-3">
+    <div class="card-header"><h5>👥 Топ сотрудников по количеству оборудования</h5></div>
+    <div class="card-body">
+        {% if top_employees %}
+        <table class="table table-sm">
+            <thead>
+                <tr><th>#</th><th>Сотрудник</th><th>Отдел</th><th>Единиц</th></tr>
+            </thead>
+            <tbody>
+                {% for emp in top_employees %}
+                <tr>
+                    <td>{{ forloop.counter }}</td>
+                    <td>{{ emp.get_full_name }}</td>
+                    <td>{{ emp.department|default:"-" }}</td>
+                    <td><strong>{{ emp.equip_count }}</strong></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <p>Нет данных</p>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Последние операции -->
+<div class="card">
+    <div class="card-header"><h5>🕐 Последние операции</h5></div>
+    <div class="card-body">
+        <table class="table table-sm">
+            <thead>
+                <tr><th>Время</th><th>Оборудование</th><th>Действие</th><th>Пользователь</th></tr>
+            </thead>
+            <tbody>
+                {% for log in recent_logs %}
+                <tr>
+                    <td>{{ log.timestamp|date:"d.m H:i" }}</td>
+                    <td>{{ log.equipment.name }}</td>
+                    <td>{{ log.get_action_display }}</td>
+                    <td>{{ log.user|default:"-" }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="text-center mt-3">
+    <a href="{% url 'equipment-export' %}" class="btn btn-success btn-lg">
+        📥 Экспортировать полный отчет в Excel
+    </a>
+</div>
+{% endblock %}
