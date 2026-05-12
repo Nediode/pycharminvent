@@ -5,35 +5,101 @@
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-3">
     <h2>Оборудование</h2>
-    <a href="{% url 'equipment-create' %}" class="btn btn-success">
-        <i class="bi bi-plus-circle"></i> Добавить
-    </a>
+    <div>
+        <a href="{% url 'equipment-export' %}?{{ request.GET.urlencode }}"
+           class="btn btn-outline-success me-2">
+            <i class="bi bi-file-earmark-excel"></i> Экспорт
+        </a>
+        <a href="{% url 'equipment-create' %}" class="btn btn-success">
+            <i class="bi bi-plus-circle"></i> Добавить
+        </a>
+    </div>
 </div>
 
-<form method="get" class="row g-3 mb-3">
-    <div class="col-auto">
-        <input type="text" name="q" class="form-control"
-               placeholder="Поиск по названию или инв. номеру"
-               value="{{ request.GET.q }}">
-    </div>
-    <div class="col-auto">
-        <button type="submit" class="btn btn-primary">Найти</button>
-    </div>
-    {% if request.GET.q %}
-    <div class="col-auto">
-        <a href="{% url 'equipment-list' %}" class="btn btn-outline-secondary">Сбросить</a>
-    </div>
-    {% endif %}
-</form>
+<!-- Поиск и фильтры -->
+<div class="card mb-3">
+    <div class="card-body">
+        <form method="get" class="row g-2">
+            <!-- Поиск -->
+            <div class="col-md-3">
+                <div class="input-group">
+                    <span class="input-group-text"><i class="bi bi-search"></i></span>
+                    <input type="text" name="q" class="form-control"
+                           placeholder="Поиск..." value="{{ current_q }}">
+                </div>
+            </div>
 
+            <!-- Фильтр по статусу -->
+            <div class="col-md-2">
+                <select name="status" class="form-select">
+                    <option value="">Все статусы</option>
+                    {% for value, label in status_choices %}
+                        <option value="{{ value }}" {% if current_status == value %}selected{% endif %}>
+                            {{ label }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <!-- Фильтр по категории -->
+            <div class="col-md-3">
+                <select name="category" class="form-select">
+                    <option value="">Все категории</option>
+                    {% for cat in categories %}
+                        <option value="{{ cat.id }}" {% if current_category == cat.id|stringformat:"s" %}selected{% endif %}>
+                            {{ cat.name }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <!-- Фильтр по сотруднику -->
+            <div class="col-md-3">
+                <select name="employee" class="form-select">
+                    <option value="">Все сотрудники</option>
+                    {% for emp in employees %}
+                        <option value="{{ emp.id }}" {% if current_employee == emp.id|stringformat:"s" %}selected{% endif %}>
+                            {{ emp.get_full_name }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <!-- Кнопки -->
+            <div class="col-md-1">
+                <button type="submit" class="btn btn-primary w-100">
+                    <i class="bi bi-funnel"></i>
+                </button>
+            </div>
+            <div class="col-md-1">
+                <a href="{% url 'equipment-list' %}" class="btn btn-outline-secondary w-100">
+                    <i class="bi bi-x-circle"></i>
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Результаты -->
+<div class="d-flex justify-content-between align-items-center mb-2">
+    <span class="text-muted">
+        Найдено: {{ equipment_list.paginator.count }} ед.
+        {% if current_status or current_category or current_employee or current_q %}
+            (с фильтрами)
+        {% endif %}
+    </span>
+</div>
+
+<!-- Таблица -->
 <div class="table-responsive">
     <table class="table table-hover">
-        <thead>
+        <thead class="table-light">
             <tr>
                 <th>Название</th>
                 <th>Инв. номер</th>
                 <th>Категория</th>
                 <th>Статус</th>
+                <th>Сотрудник</th>
                 <th>Местоположение</th>
                 <th>Действия</th>
             </tr>
@@ -43,8 +109,11 @@
             <tr>
                 <td>
                     <a href="{% url 'equipment-detail' item.pk %}">{{ item.name }}</a>
+                    {% if item.qr_code %}
+                        <i class="bi bi-qr-code small text-muted" title="Есть QR-код"></i>
+                    {% endif %}
                 </td>
-                <td>{{ item.inventory_number }}</td>
+                <td><code>{{ item.inventory_number }}</code></td>
                 <td>{{ item.category.name|default:"-" }}</td>
                 <td>
                     {% if item.status == 'in_stock' %}
@@ -57,25 +126,27 @@
                         <span class="badge bg-secondary">{{ item.get_status_display }}</span>
                     {% endif %}
                 </td>
+                <td>{{ item.responsible_employee.get_full_name|default:"-" }}</td>
                 <td>{{ item.location|default:"-" }}</td>
                 <td>
-                    <a href="{% url 'equipment-checkout' item.pk %}"
-                       class="btn btn-sm btn-outline-primary"
-                       title="Выдать/Принять">
-                        <i class="bi bi-arrow-left-right"></i>
-                    </a>
-                    <a href="{% url 'equipment-update' item.pk %}"
-                       class="btn btn-sm btn-outline-secondary"
-                       title="Редактировать">
-                        <i class="bi bi-pencil"></i>
-                    </a>
+                    <div class="btn-group btn-group-sm">
+                        <a href="{% url 'equipment-checkout' item.pk %}"
+                           class="btn btn-outline-primary" title="Выдать/Принять">
+                            <i class="bi bi-arrow-left-right"></i>
+                        </a>
+                        <a href="{% url 'equipment-update' item.pk %}"
+                           class="btn btn-outline-secondary" title="Редактировать">
+                            <i class="bi bi-pencil"></i>
+                        </a>
+                    </div>
                 </td>
             </tr>
             {% empty %}
             <tr>
-                <td colspan="6" class="text-center">
-                    Оборудование не найдено.
-                    <a href="{% url 'equipment-create' %}">Добавить первое</a>
+                <td colspan="7" class="text-center py-4">
+                    <i class="bi bi-inbox" style="font-size: 2rem;"></i>
+                    <p class="mt-2">Оборудование не найдено</p>
+                    <a href="{% url 'equipment-create' %}" class="btn btn-primary">Добавить первое</a>
                 </td>
             </tr>
             {% endfor %}

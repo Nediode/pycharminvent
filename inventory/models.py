@@ -172,3 +172,56 @@ class EquipmentRequest(models.Model):
 
     def __str__(self):
         return f"Заявка №{self.id} - {self.equipment.name} ({self.get_status_display()})"
+
+class InventoryAudit(models.Model):
+    """Инвентаризационная сверка"""
+    name = models.CharField(max_length=200, verbose_name="Название проверки")
+    start_date = models.DateTimeField(auto_now_add=True, verbose_name="Дата начала")
+    end_date = models.DateTimeField(null=True, blank=True, verbose_name="Дата завершения")
+    completed = models.BooleanField(default=False, verbose_name="Завершена")
+    created_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, verbose_name="Создал")
+    notes = models.TextField(blank=True, verbose_name="Примечания")
+
+    class Meta:
+        verbose_name = "Инвентаризация"
+        verbose_name_plural = "Инвентаризации"
+        ordering = ['-start_date']
+
+    def __str__(self):
+        return f"Инвентаризация от {self.start_date.strftime('%d.%m.%Y')}"
+
+    def total_items(self):
+        return self.items.count()
+
+    def checked_items(self):
+        return self.items.filter(checked=True).count()
+
+    def found_items(self):
+        return self.items.filter(checked=True, is_present=True).count()
+
+    def missing_items(self):
+        return self.items.filter(checked=True, is_present=False).count()
+
+    def progress_percent(self):
+        total = self.total_items()
+        if total == 0:
+            return 0
+        return int((self.checked_items() / total) * 100)
+
+class InventoryAuditItem(models.Model):
+    """Элемент инвентаризации (привязка оборудования к проверке)"""
+    audit = models.ForeignKey(InventoryAudit, on_delete=models.CASCADE, related_name='items')
+    equipment = models.ForeignKey(Equipment, on_delete=models.CASCADE)
+    checked = models.BooleanField(default=False, verbose_name="Проверено")
+    is_present = models.BooleanField(default=False, verbose_name="В наличии")
+    checked_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, verbose_name="Проверил")
+    checked_date = models.DateTimeField(null=True, blank=True, verbose_name="Дата проверки")
+    notes = models.TextField(blank=True, verbose_name="Примечания")
+
+    class Meta:
+        verbose_name = "Элемент инвентаризации"
+        verbose_name_plural = "Элементы инвентаризации"
+        unique_together = ['audit', 'equipment']
+
+    def __str__(self):
+        return f"{self.equipment.name} - {'Найден' if self.is_present else 'Отсутствует'}"

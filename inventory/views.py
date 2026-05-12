@@ -12,6 +12,12 @@ from django.http import HttpResponseRedirect
 from .models import Equipment, Category, EquipmentLog, Employee, EquipmentRequest
 from .forms import EquipmentForm, CheckoutForm, EmployeeForm, EquipmentRequestForm
 from .utils import generate_qr_code
+import openpyxl
+from django.http import HttpResponse
+from django.contrib.admin.views.decorators import staff_member_required
+from django.utils.decorators import method_decorator
+from django.db.models import Q, Count, Sum
+from .models import Equipment, Category, EquipmentLog, Employee, EquipmentRequest, InventoryAudit, InventoryAuditItem
 
 
 class DashboardView(LoginRequiredMixin, TemplateView):
@@ -44,6 +50,8 @@ class EquipmentListView(LoginRequiredMixin, ListView):
 
     def get_queryset(self):
         queryset = super().get_queryset()
+
+        # Поиск по тексту
         query = self.request.GET.get('q')
         if query:
             queryset = queryset.filter(
@@ -51,9 +59,36 @@ class EquipmentListView(LoginRequiredMixin, ListView):
                 Q(inventory_number__icontains=query) |
                 Q(serial_number__icontains=query)
             )
+
+        # Фильтр по статусу
+        status_filter = self.request.GET.get('status')
+        if status_filter:
+            queryset = queryset.filter(status=status_filter)
+
+        # Фильтр по категории
+        category_filter = self.request.GET.get('category')
+        if category_filter:
+            queryset = queryset.filter(category_id=category_filter)
+
+        # Фильтр по сотруднику
+        employee_filter = self.request.GET.get('employee')
+        if employee_filter:
+            queryset = queryset.filter(responsible_employee_id=employee_filter)
+
         return queryset.select_related('category', 'responsible_employee').order_by('name')
 
-
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        # Передаем списки для фильтров
+        context['categories'] = Category.objects.all()
+        context['employees'] = Employee.objects.filter(is_active=True)
+        context['status_choices'] = Equipment.STATUS_CHOICES
+        # Сохраняем текущие фильтры
+        context['current_status'] = self.request.GET.get('status', '')
+        context['current_category'] = self.request.GET.get('category', '')
+        context['current_employee'] = self.request.GET.get('employee', '')
+        context['current_q'] = self.request.GET.get('q', '')
+        return context
 class EquipmentDetailView(LoginRequiredMixin, DetailView):
     model = Equipment
     template_name = 'inventory/equipment_detail.html'
@@ -319,3 +354,230 @@ class EquipmentRequestProcessView(LoginRequiredMixin, UserPassesTestMixin, View)
             messages.success(request, f"Оборудование выдано {equipment_request.employee}!")
 
         return redirect('request-list')
+
+class ExportExcelView(LoginRequiredMixin, View):
+    """Экспорт списка оборудования в Excel"""
+
+    def get(self, request):
+        # Создаем новую книгу Excel
+        wb = openpyxl.Workbook()
+        ws = wb.active
+        ws.title = "Оборудование"
+
+        # Стили для заголовков
+        header_font = openpyxl.styles.Font(bold=True, color="FFFFFF")
+        header_fill = openpyxl.styles.PatternFill(start_color="4472C4", end_color="4472C4", fill_type="solid")
+        header_alignment = openpyxl.styles.Alignment(horizontal="center", vertical="center")
+
+        # Заголовки
+        headers = [
+            '№', 'Название', 'Инв. номер', 'Серийный номер',
+            'Категория', 'Статус', 'Сотрудник', 'Отдел',
+            'Местоположение', 'Дата покупки', 'Стоимость', 'Примечания'
+        ]
+
+        # Применяем стили к заголовкам
+        for col, header in enumerate(headers, 1):
+            cell = ws.cell(row=1, column=col, value=header)
+            cell.font = header_font
+            cell.fill = header_fill
+            cell.alignment = header_alignment
+
+        # Получаем данные с учетом фильтров
+        queryset = Equipment.objects.select_related('category', 'responsible_employee')
+
+        # Применяем те же фильтры, что и в списке
+        status_filter = request.GET.get('status')
+        category_filter = request.GET.get('category')
+        search_query = request.GET.get('q')
+
+        if status_filter:
+            queryset = queryset.filter(status=status_filter)
+        if category_filter:
+            queryset = queryset.filter(category_id=category_filter)
+        if search_query:
+            queryset = queryset.filter(
+                Q(name__icontains=search_query) |
+                Q(inventory_number__icontains=search_query) |
+                Q(serial_number__icontains=search_query)
+            )
+
+        queryset = queryset.order_by('name')
+
+        # Заполняем данными
+        for row, eq in enumerate(queryset, 2):
+            employee_name = str(eq.responsible_employee) if eq.responsible_employee else '-'
+            employee_dept = eq.responsible_employee.department if eq.responsible_employee else '-'
+
+            data = [
+                row - 1,
+                eq.name,
+                eq.inventory_number,
+                eq.serial_number or '-',
+                str(eq.category) if eq.category else '-',
+                eq.get_status_display(),
+                employee_name,
+                employee_dept,
+                eq.location or '-',
+                eq.purchase_date.strftime('%d.%m.%Y') if eq.purchase_date else '-',
+                float(eq.cost) if eq.cost else 0,
+                eq.notes or '-'
+            ]
+            for col, value in enumerate(data, 1):
+                ws.cell(row=row, column=col, value=value)
+
+        # Автоширина колонок
+        for column in ws.columns:
+            max_length = 0
+            column_letter = column[0].column_letter
+            for cell in column:
+                try:
+                    if len(str(cell.value)) > max_length:
+                        max_length = len(str(cell.value))
+                except:
+                    pass
+            adjusted_width = min(max_length + 2, 50)
+            ws.column_dimensions[column_letter].width = adjusted_width
+
+        # Создаем статистику на втором листе
+        ws2 = wb.create_sheet("Статистика")
+
+        stats = [
+            ['Показатель', 'Значение'],
+            ['Всего оборудования', Equipment.objects.count()],
+            ['На складе', Equipment.objects.filter(status='in_stock').count()],
+            ['Используется', Equipment.objects.filter(status='in_use').count()],
+            ['На обслуживании', Equipment.objects.filter(status='maintenance').count()],
+            ['Списано', Equipment.objects.filter(status='written_off').count()],
+            ['', ''],
+            ['Общая стоимость (используемое)',
+             Equipment.objects.filter(status='in_use', cost__isnull=False).aggregate(
+                 total=Sum('cost'))['total'] or 0],
+            ['Общая стоимость (на складе)',
+             Equipment.objects.filter(status='in_stock', cost__isnull=False).aggregate(
+                 total=Sum('cost'))['total'] or 0],
+        ]
+
+        for row, (label, value) in enumerate(stats, 1):
+            ws2.cell(row=row, column=1, value=label).font = openpyxl.styles.Font(bold=True)
+            ws2.cell(row=row, column=2, value=value)
+
+        # Подготавливаем HTTP-ответ
+        response = HttpResponse(
+            content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        )
+        response['Content-Disposition'] = 'attachment; filename=inventory_report.xlsx'
+
+        wb.save(response)
+        return response
+
+
+class ScannerView(LoginRequiredMixin, TemplateView):
+    template_name = 'inventory/scanner.html'
+
+
+class PrintLabelsView(LoginRequiredMixin, ListView):
+    model = Equipment
+    template_name = 'inventory/print_labels.html'
+    context_object_name = 'equipment_list'
+
+    def get_queryset(self):
+        # Печатаем только то, что выбрано или отфильтровано
+        ids = self.request.GET.getlist('ids')
+        if ids:
+            return Equipment.objects.filter(pk__in=ids)
+        return super().get_queryset()
+
+
+# ============ ИНВЕНТАРИЗАЦИЯ (ФУНКЦИИ) ============
+
+def audit_list(request):
+    audits = InventoryAudit.objects.all().order_by('-start_date')
+    return render(request, 'inventory/audit_list.html', {'audits': audits})
+
+
+def audit_create(request):
+    if request.method == 'POST':
+        name = request.POST.get('name', f"Инвентаризация от {timezone.now().strftime('%d.%m.%Y')}")
+        audit = InventoryAudit.objects.create(
+            name=name,
+            created_by=request.user
+        )
+        # Добавляем всё оборудование
+        for eq in Equipment.objects.all():
+            InventoryAuditItem.objects.create(audit=audit, equipment=eq)
+        messages.success(request, f"Инвентаризация создана! Добавлено {audit.total_items()} ед.")
+        return redirect('audit-detail', audit_id=audit.pk)
+    return render(request, 'inventory/audit_create.html')
+
+
+def audit_detail(request, audit_id):
+    audit = get_object_or_404(InventoryAudit, pk=audit_id)
+    items = audit.items.select_related('equipment').all()
+    return render(request, 'inventory/audit_detail.html', {
+        'audit': audit,
+        'items': items,
+    })
+
+
+def audit_delete(request, audit_id):
+    audit = get_object_or_404(InventoryAudit, pk=audit_id)
+    if request.method == 'POST':
+        name = audit.name
+        audit.delete()
+        messages.success(request, f"Инвентаризация '{name}' удалена!")
+        return redirect('audit-list')
+    return render(request, 'inventory/audit_confirm_delete.html', {'audit': audit})
+
+
+def audit_check(request, audit_id, item_id):
+    if request.method == 'POST':
+        item = get_object_or_404(InventoryAuditItem, pk=item_id, audit_id=audit_id)
+        item.checked = True
+        item.is_present = request.POST.get('is_present') == 'true'
+        item.checked_by = request.user
+        item.checked_date = timezone.now()
+        item.save()
+        return redirect('audit-detail', audit_id=audit_id)
+    return redirect('audit-detail', audit_id=audit_id)
+
+
+# ... предыдущие классы ...
+
+
+class ReportView(LoginRequiredMixin, TemplateView):
+    template_name = 'inventory/reports.html'
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+
+        # Статистика по статусам
+        status_stats = {}
+        for status, label in Equipment.STATUS_CHOICES:
+            status_stats[label] = Equipment.objects.filter(status=status).count()
+        context['status_stats'] = status_stats
+
+        # Статистика по категориям
+        context['category_stats'] = Category.objects.annotate(
+            count=Count('equipment')
+        ).order_by('-count')
+
+        # Топ сотрудников по оборудованию
+        context['top_employees'] = Employee.objects.annotate(
+            equip_count=Count('assigned_equipment')
+        ).filter(equip_count__gt=0).order_by('-equip_count')[:10]
+
+        # Общая стоимость
+        context['total_cost'] = Equipment.objects.filter(
+            cost__isnull=False
+        ).aggregate(total=Sum('cost'))['total'] or 0
+
+        # Оборудование без QR-кодов
+        context['without_qr'] = Equipment.objects.filter(qr_code='').count()
+
+        # Последние движения
+        context['recent_logs'] = EquipmentLog.objects.select_related(
+            'equipment', 'user'
+        ).order_by('-timestamp')[:20]
+
+        return context
