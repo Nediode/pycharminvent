@@ -30,7 +30,7 @@
                     </button>
                 </div>
 
-                <!-- Загрузка файла (работает везде) -->
+                <!-- Загрузка файла -->
                 <div id="file-section" style="display: none;">
                     <div class="card bg-light">
                         <div class="card-body">
@@ -82,7 +82,7 @@
 <script>
     let html5QrCode;
 
-    // === Кнопки выбора режима ===
+    // Кнопки выбора режима
     document.getElementById('useCameraBtn').addEventListener('click', function() {
         document.getElementById('camera-section').style.display = 'block';
         document.getElementById('file-section').style.display = 'none';
@@ -103,7 +103,7 @@
         if (html5QrCode) stopCamera();
     });
 
-    // === Работа с камерой ===
+    // Работа с камерой
     function startCamera() {
         document.getElementById('stopScan').style.display = 'inline-block';
         document.getElementById('scan-result').style.display = 'none';
@@ -139,7 +139,7 @@
 
     document.getElementById('stopScan').addEventListener('click', stopCamera);
 
-    // === Обработка результата сканирования ===
+    // Обработка результата сканирования
     function processQRText(decodedText) {
         const urlMatch = decodedText.match(/URL:(http:\/\/[^\s]+)/);
         const invMatch = decodedText.match(/INV:([^\n]+)/);
@@ -168,7 +168,7 @@
         // Игнорируем промежуточные ошибки сканирования
     }
 
-    // === Загрузка файла (работает на телефоне!) ===
+    // Загрузка файла
     document.getElementById('qr-file').addEventListener('change', function(e) {
         const file = e.target.files[0];
         if (!file) return;

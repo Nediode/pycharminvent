@@ -227,7 +227,7 @@ class CategoryListView(LoginRequiredMixin, ListView):
     context_object_name = 'categories'
 
 
-# ============ СОТРУДНИКИ ============
+# Сотрудники
 
 class EmployeeListView(LoginRequiredMixin, ListView):
     model = Employee
@@ -269,7 +269,7 @@ class EmployeeUpdateView(LoginRequiredMixin, UpdateView):
         return super().form_valid(form)
 
 
-# ============ ЗАЯВКИ ============
+# Заявки
 
 class EquipmentRequestCreateView(LoginRequiredMixin, CreateView):
     model = EquipmentRequest
@@ -308,7 +308,7 @@ class EquipmentRequestListView(LoginRequiredMixin, ListView):
 
 
 class EquipmentRequestProcessView(LoginRequiredMixin, UserPassesTestMixin, View):
-    """Обработка заявки (только для администраторов)"""
+    # Обработка заявки (только для администраторов)
 
     def test_func(self):
         return self.request.user.is_superuser
@@ -356,7 +356,7 @@ class EquipmentRequestProcessView(LoginRequiredMixin, UserPassesTestMixin, View)
         return redirect('request-list')
 
 class ExportExcelView(LoginRequiredMixin, View):
-    """Экспорт списка оборудования в Excel"""
+    #Экспорт списка оборудования в Excel
 
     def get(self, request):
         # Создаем новую книгу Excel
@@ -489,7 +489,7 @@ class PrintLabelsView(LoginRequiredMixin, ListView):
         return super().get_queryset()
 
 
-# ============ ИНВЕНТАРИЗАЦИЯ (ФУНКЦИИ) ============
+# Инвентаризация и ее функции
 
 def audit_list(request):
     audits = InventoryAudit.objects.all().order_by('-start_date')
@@ -540,10 +540,6 @@ def audit_check(request, audit_id, item_id):
         item.save()
         return redirect('audit-detail', audit_id=audit_id)
     return redirect('audit-detail', audit_id=audit_id)
-
-
-# ... предыдущие классы ...
-
 
 class ReportView(LoginRequiredMixin, TemplateView):
     template_name = 'inventory/reports.html'

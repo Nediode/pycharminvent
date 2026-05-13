@@ -4,7 +4,7 @@ from django.utils import timezone
 
 
 class Employee(models.Model):
-    """Сотрудник организации (не обязательно пользователь системы)"""
+    #Сотрудник организации (не обязательно пользователь системы)
     first_name = models.CharField(max_length=100, verbose_name="Имя")
     last_name = models.CharField(max_length=100, verbose_name="Фамилия")
     middle_name = models.CharField(max_length=100, blank=True, verbose_name="Отчество")
@@ -145,7 +145,7 @@ class EquipmentLog(models.Model):
 
 
 class EquipmentRequest(models.Model):
-    """Заявка на получение оборудования"""
+    #Заявка на получение оборудования
     STATUS_CHOICES = (
         ('pending', 'На рассмотрении'),
         ('approved', 'Одобрена'),
@@ -174,7 +174,7 @@ class EquipmentRequest(models.Model):
         return f"Заявка №{self.id} - {self.equipment.name} ({self.get_status_display()})"
 
 class InventoryAudit(models.Model):
-    """Инвентаризационная сверка"""
+    #Инвентаризационная сверка
     name = models.CharField(max_length=200, verbose_name="Название проверки")
     start_date = models.DateTimeField(auto_now_add=True, verbose_name="Дата начала")
     end_date = models.DateTimeField(null=True, blank=True, verbose_name="Дата завершения")
@@ -209,7 +209,7 @@ class InventoryAudit(models.Model):
         return int((self.checked_items() / total) * 100)
 
 class InventoryAuditItem(models.Model):
-    """Элемент инвентаризации (привязка оборудования к проверке)"""
+    #Элемент инвентаризации (привязка оборудования к проверке)
     audit = models.ForeignKey(InventoryAudit, on_delete=models.CASCADE, related_name='items')
     equipment = models.ForeignKey(Equipment, on_delete=models.CASCADE)
     checked = models.BooleanField(default=False, verbose_name="Проверено")

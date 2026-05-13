@@ -25,7 +25,7 @@ class AdminAccessMiddleware:
 
 
 class NoCacheMiddleware:
-    """Запрещает кэширование страниц после выхода из системы"""
+    #Запрещает кэширование страниц после выхода из системы
 
     def __init__(self, get_response):
         self.get_response = get_response
