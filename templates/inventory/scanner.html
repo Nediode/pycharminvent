@@ -177,21 +177,55 @@
         reader.onload = function(event) {
             const img = new Image();
             img.onload = function() {
-                const canvas = document.createElement('canvas');
-                const context = canvas.getContext('2d');
-                canvas.width = img.width;
-                canvas.height = img.height;
-                context.drawImage(img, 0, 0, img.width, img.height);
+                // Пробуем несколько размеров для улучшения распознавания
+                const sizes = [
+                    { width: 800, height: 600 },
+                    { width: 1200, height: 900 },
+                    { width: 1600, height: 1200 }
+                ];
 
-                const imageData = context.getImageData(0, 0, canvas.width, canvas.height);
-                const code = jsQR(imageData.data, canvas.width, canvas.height);
+                let qrData = null;
 
-                if (code) {
-                    const decoded = code.data;
+                for (const size of sizes) {
+                    const canvas = document.createElement('canvas');
+                    const context = canvas.getContext('2d');
+
+                    // Сохраняем пропорции
+                    const ratio = Math.min(size.width / img.width, size.height / img.height);
+                    canvas.width = img.width * ratio;
+                    canvas.height = img.height * ratio;
+
+                    context.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+                    const imageData = context.getImageData(0, 0, canvas.width, canvas.height);
+                    const code = jsQR(imageData.data, canvas.width, canvas.height);
+
+                    if (code) {
+                        qrData = code.data;
+                        break;
+                    }
+                }
+
+                if (qrData) {
                     document.getElementById('file-result').style.display = 'block';
-                    processQRFileText(decoded);
+                    processQRFileText(qrData);
                 } else {
-                    alert('QR-код не найден на изображении. Попробуйте другое фото.');
+                    // Пробуем с оригинальным размером
+                    const canvas = document.createElement('canvas');
+                    const context = canvas.getContext('2d');
+                    canvas.width = img.width;
+                    canvas.height = img.height;
+                    context.drawImage(img, 0, 0);
+
+                    const imageData = context.getImageData(0, 0, canvas.width, canvas.height);
+                    const code = jsQR(imageData.data, canvas.width, canvas.height);
+
+                    if (code) {
+                        document.getElementById('file-result').style.display = 'block';
+                        processQRFileText(code.data);
+                    } else {
+                        alert('QR-код не найден на изображении.\n\nСоветы:\n1. Сфотографируйте QR-код крупно и чётко\n2. Держите телефон прямо над кодом\n3. Убедитесь, что код хорошо освещён');
+                    }
                 }
             };
             img.src = event.target.result;
@@ -199,10 +233,23 @@
         reader.readAsDataURL(file);
     });
 
-    function processQRFileText(decodedText) {
-        const urlMatch = decodedText.match(/URL:(http:\/\/[^\s]+)/);
-        const invMatch = decodedText.match(/INV:([^\n]+)/);
-        const nameMatch = decodedText.match(/NAME:([^\n]+)/);
+        function processQRFileText(decodedText) {
+        console.log('Распознанный текст:', decodedText);
+
+        // Пробуем разные форматы QR-кода
+        let urlMatch = decodedText.match(/URL:(http:\/\/[^\s]+)/);
+        let invMatch = decodedText.match(/INV:([^\n]+)/);
+        let nameMatch = decodedText.match(/NAME:([^\n]+)/);
+
+        // Если QR содержит прямую ссылку
+        if (!urlMatch && decodedText.startsWith('http')) {
+            urlMatch = [null, decodedText];
+        }
+
+        // Если QR содержит только инвентарный номер
+        if (!urlMatch && !invMatch) {
+            invMatch = [null, decodedText.trim()];
+        }
 
         let resultHtml = '';
         if (invMatch) resultHtml += '<strong>Инв. номер:</strong> ' + invMatch[1] + '<br>';
@@ -214,7 +261,12 @@
         if (urlMatch) {
             const url = urlMatch[1].replace('127.0.0.1', window.location.hostname);
             document.getElementById('open-equipment-file').href = url;
-            setTimeout(() => { window.location.href = url; }, 2000);
+            // Автооткрытие через 1.5 секунды
+            setTimeout(() => { window.location.href = url; }, 1500);
+        } else if (invMatch) {
+            // Ищем оборудование по инвентарному номеру
+            const searchUrl = '/equipment/?q=' + encodeURIComponent(invMatch[1]);
+            document.getElementById('open-equipment-file').href = searchUrl;
         }
     }
 </script>
