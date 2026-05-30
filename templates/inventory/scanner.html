@@ -3,173 +3,229 @@
 {% block title %}Сканер QR-кодов{% endblock %}
 
 {% block content %}
+<style>
+    @media (max-width: 768px) {
+        .container { padding: 10px; }
+        .card { border: none; box-shadow: none; }
+        .btn-lg { width: 100%; margin-bottom: 10px; }
+    }
+
+    #reader {
+        border: 2px dashed #ccc;
+        border-radius: 10px;
+        margin: 0 auto;
+    }
+
+    .scan-mode-btn {
+        transition: all 0.3s;
+    }
+
+    .scan-mode-btn.active {
+        transform: scale(1.05);
+    }
+</style>
+
 <div class="row">
     <div class="col-lg-6 mx-auto">
-        <div class="card">
-            <div class="card-header d-flex justify-content-between align-items-center">
-                <h5 class="mb-0">
+        <div class="card mb-3">
+            <div class="card-body text-center">
+                <h5 class="card-title">
                     <i class="bi bi-qr-code-scan"></i> Сканирование QR-кода
                 </h5>
-            </div>
-            <div class="card-body text-center">
-                <!-- Выбор способа сканирования -->
-                <div class="mb-4">
-                    <button id="useCameraBtn" class="btn btn-primary btn-lg me-2">
+
+                <div class="btn-group w-100 mb-3" role="group">
+                    <button id="btnCamera" class="btn btn-primary scan-mode-btn active">
                         <i class="bi bi-camera"></i> Камера
                     </button>
-                    <button id="useFileBtn" class="btn btn-outline-primary btn-lg">
-                        <i class="bi bi-upload"></i> Загрузить фото QR
+                    <button id="btnFile" class="btn btn-outline-primary scan-mode-btn">
+                        <i class="bi bi-image"></i> Галерея
                     </button>
                 </div>
 
-                <!-- Камера (работает только на ПК или HTTPS) -->
-                <div id="camera-section" style="display: none;">
-                    <div id="reader" style="width: 100%; max-width: 400px; margin: 0 auto;"></div>
-                    <button id="stopScan" class="btn btn-danger mt-2" style="display: none;">
-                        <i class="bi bi-stop-circle"></i> Остановить
-                    </button>
+                <!-- Режим камеры -->
+                <div id="cameraMode">
+                    <div id="reader"></div>
+                    <div class="mt-2">
+                        <button id="startCameraBtn" class="btn btn-success btn-lg">
+                            <i class="bi bi-camera-video"></i> Запустить камеру
+                        </button>
+                        <button id="stopCameraBtn" class="btn btn-danger btn-lg" style="display:none;">
+                            <i class="bi bi-stop-circle"></i> Остановить
+                        </button>
+                    </div>
                 </div>
 
-                <!-- Загрузка файла -->
-                <div id="file-section" style="display: none;">
+                <!-- Режим галереи -->
+                <div id="fileMode" style="display:none;">
                     <div class="card bg-light">
                         <div class="card-body">
-                            <h6><i class="bi bi-image"></i> Загрузите фото QR-кода</h6>
-                            <input type="file" id="qr-file" accept="image/*" capture="environment"
-                                   class="form-control mb-2">
+                            <i class="bi bi-cloud-upload" style="font-size: 3rem;"></i>
+                            <h6>Загрузите фото QR-кода</h6>
+                            <input type="file" id="qrFileInput" accept="image/*"
+                                   capture="environment" class="form-control mt-2">
                             <small class="text-muted">
-                                Сфотографируйте QR-код на телефон или загрузите скриншот
+                                Сфотографируйте или выберите изображение с QR-кодом
                             </small>
-                            <div id="file-result" class="mt-3" style="display: none;">
-                                <div class="alert alert-success">
-                                    <i class="bi bi-check-circle"></i> QR-код распознан!
-                                </div>
-                                <a id="open-equipment-file" href="#" class="btn btn-success w-100">
-                                    <i class="bi bi-box-arrow-in-right"></i> Открыть карточку
-                                </a>
-                            </div>
                         </div>
                     </div>
-                </div>
-
-                <!-- Результат -->
-                <div id="scan-result" class="mt-3" style="display: none;">
-                    <div class="alert alert-success">
-                        <i class="bi bi-check-circle"></i> QR-код обнаружен!
-                        <div id="result-text" class="mt-2"></div>
-                    </div>
-                    <a id="open-equipment" href="#" class="btn btn-primary w-100">
-                        <i class="bi bi-box-arrow-in-right"></i> Открыть карточку оборудования
-                    </a>
                 </div>
             </div>
         </div>
 
-        <div class="card mt-3">
+        <!-- Результат сканирования -->
+        <div id="scanResult" class="card border-success" style="display:none;">
+            <div class="card-body text-center">
+                <i class="bi bi-check-circle text-success" style="font-size: 3rem;"></i>
+                <h5 class="text-success mt-2">QR-код распознан!</h5>
+                <div id="resultInfo" class="mt-2"></div>
+                <a id="openEquipmentBtn" href="#" class="btn btn-success btn-lg mt-2">
+                    <i class="bi bi-box-arrow-right"></i> Открыть оборудование
+                </a>
+                <button onclick="location.reload()" class="btn btn-outline-secondary mt-2">
+                    Сканировать ещё
+                </button>
+            </div>
+        </div>
+
+        <!-- Инструкция -->
+        <div class="card">
             <div class="card-body">
-                <h6><i class="bi bi-info-circle"></i> Инструкция</h6>
-                <ul class="small mb-0">
-                    <li><strong>На телефоне:</strong> нажмите "Загрузить фото QR" и сфотографируйте QR-код</li>
-                    <li><strong>На ПК:</strong> можно использовать камеру или загрузить фото</li>
+                <h6><i class="bi bi-info-circle"></i> Как пользоваться</h6>
+                <ol class="small mb-0">
+                    <li>Нажмите «Запустить камеру» или выберите «Галерея»</li>
+                    <li>Наведите камеру на QR-код или выберите фото</li>
                     <li>После распознавания откроется карточка оборудования</li>
-                </ul>
+                </ol>
+                <hr class="my-2">
+                <small class="text-muted">
+                    💡 <strong>Совет:</strong> установите это приложение на главный экран
+                    телефона через меню браузера «Добавить на главный экран»
+                </small>
             </div>
         </div>
     </div>
 </div>
 
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
 <script>
-    let html5QrCode;
+    let scanner = null;
+    let currentEquipmentUrl = '';
 
-    // Кнопки выбора режима
-    document.getElementById('useCameraBtn').addEventListener('click', function() {
-        document.getElementById('camera-section').style.display = 'block';
-        document.getElementById('file-section').style.display = 'none';
-        document.getElementById('useCameraBtn').classList.add('btn-primary');
-        document.getElementById('useCameraBtn').classList.remove('btn-outline-primary');
-        document.getElementById('useFileBtn').classList.remove('btn-primary');
-        document.getElementById('useFileBtn').classList.add('btn-outline-primary');
-        startCamera();
+    // Переключение режимов
+    document.getElementById('btnCamera').addEventListener('click', function() {
+        document.getElementById('cameraMode').style.display = 'block';
+        document.getElementById('fileMode').style.display = 'none';
+        this.className = 'btn btn-primary scan-mode-btn active';
+        document.getElementById('btnFile').className = 'btn btn-outline-primary scan-mode-btn';
     });
 
-    document.getElementById('useFileBtn').addEventListener('click', function() {
-        document.getElementById('file-section').style.display = 'block';
-        document.getElementById('camera-section').style.display = 'none';
-        document.getElementById('useFileBtn').classList.add('btn-primary');
-        document.getElementById('useFileBtn').classList.remove('btn-outline-primary');
-        document.getElementById('useCameraBtn').classList.remove('btn-primary');
-        document.getElementById('useCameraBtn').classList.add('btn-outline-primary');
-        if (html5QrCode) stopCamera();
+    document.getElementById('btnFile').addEventListener('click', function() {
+        document.getElementById('cameraMode').style.display = 'none';
+        document.getElementById('fileMode').style.display = 'block';
+        this.className = 'btn btn-primary scan-mode-btn active';
+        document.getElementById('btnCamera').className = 'btn btn-outline-primary scan-mode-btn';
+        stopScanner();
     });
 
-    // Работа с камерой
-    function startCamera() {
-        document.getElementById('stopScan').style.display = 'inline-block';
-        document.getElementById('scan-result').style.display = 'none';
+    // Запуск камеры
+    document.getElementById('startCameraBtn').addEventListener('click', function() {
+        this.style.display = 'none';
+        document.getElementById('stopCameraBtn').style.display = 'inline-block';
+        document.getElementById('scanResult').style.display = 'none';
 
-        html5QrCode = new Html5Qrcode("reader");
-        const config = { fps: 10, qrbox: { width: 250, height: 250 } };
+        scanner = new Html5Qrcode("reader");
+        const config = {
+            fps: 10,
+            qrbox: { width: 250, height: 250 },
+            aspectRatio: 1.0
+        };
 
-        html5QrCode.start(
+        scanner.start(
             { facingMode: "environment" },
             config,
             onScanSuccess,
             onScanError
         ).catch(err => {
-            document.getElementById('stopScan').style.display = 'none';
-            // Если камера не поддерживается, предлагаем загрузить файл
-            if (err.includes('not supported') || err.includes('NotAllowedError')) {
-                alert('Камера недоступна в этом браузере. Пожалуйста, используйте "Загрузить фото QR".\n\nНа телефоне это работает лучше!');
-                document.getElementById('useFileBtn').click();
-            } else {
-                alert('Ошибка: ' + err);
-            }
+            alert('Камера недоступна. Попробуйте режим "Галерея" или проверьте разрешения.');
+            document.getElementById('startCameraBtn').style.display = 'inline-block';
+            document.getElementById('stopCameraBtn').style.display = 'none';
         });
-    }
+    });
 
-    function stopCamera() {
-        if (html5QrCode) {
-            html5QrCode.stop().then(() => {
-                html5QrCode.clear();
-                document.getElementById('stopScan').style.display = 'none';
+    // Остановка камеры
+    document.getElementById('stopCameraBtn').addEventListener('click', stopScanner);
+
+    function stopScanner() {
+        if (scanner) {
+            scanner.stop().then(() => {
+                scanner.clear();
+                document.getElementById('startCameraBtn').style.display = 'inline-block';
+                document.getElementById('stopCameraBtn').style.display = 'none';
             }).catch(err => console.log(err));
         }
     }
 
-    document.getElementById('stopScan').addEventListener('click', stopCamera);
+    // Успешное сканирование
+    function onScanSuccess(decodedText, decodedResult) {
+        console.log('QR найден:', decodedText);
+        stopScanner();
 
-    // Обработка результата сканирования
-    function processQRText(decodedText) {
-        const urlMatch = decodedText.match(/URL:(http:\/\/[^\s]+)/);
-        const invMatch = decodedText.match(/INV:([^\n]+)/);
+        let url = null;
+        let name = '';
+        let invNum = '';
+
+        const urlMatch = decodedText.match(/URL:(https?:\/\/[^\s]+)/);
         const nameMatch = decodedText.match(/NAME:([^\n]+)/);
-
-        let resultHtml = '';
-        if (invMatch) resultHtml += '<strong>Инв. номер:</strong> ' + invMatch[1] + '<br>';
-        if (nameMatch) resultHtml += '<strong>Название:</strong> ' + nameMatch[1] + '<br>';
-
-        document.getElementById('result-text').innerHTML = resultHtml;
-        document.getElementById('scan-result').style.display = 'block';
+        const invMatch = decodedText.match(/INV:([^\n]+)/);
 
         if (urlMatch) {
-            const url = urlMatch[1].replace('127.0.0.1', window.location.hostname);
-            document.getElementById('open-equipment').href = url;
-            setTimeout(() => { window.location.href = url; }, 2000);
+            url = urlMatch[1].replace('127.0.0.1', window.location.hostname);
+        } else if (decodedText.startsWith('http')) {
+            url = decodedText;
         }
+
+        if (nameMatch) name = nameMatch[1];
+        if (invMatch) invNum = invMatch[1];
+
+        let infoHtml = '';
+        if (name) infoHtml += `<strong>${name}</strong><br>`;
+        if (invNum) infoHtml += `Инв. №: ${invNum}<br>`;
+
+        document.getElementById('resultInfo').innerHTML = infoHtml;
+        document.getElementById('scanResult').style.display = 'block';
+
+        if (url) {
+            document.getElementById('openEquipmentBtn').href = url;
+            setTimeout(() => { window.location.href = url; }, 1500);
+        } else if (invNum) {
+            document.getElementById('openEquipmentBtn').href =
+                '/equipment/?q=' + encodeURIComponent(invNum);
+        }
+
+        playBeep();
     }
 
-    function onScanSuccess(decodedText) {
-        processQRText(decodedText);
-        stopCamera();
-    }
+    function onScanError(error) {}
 
-    function onScanError(error) {
-        // Игнорируем промежуточные ошибки сканирования
+    // Звуковой сигнал
+    function playBeep() {
+        try {
+            const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+            oscillator.frequency.value = 800;
+            oscillator.type = 'square';
+            gainNode.gain.value = 0.3;
+            oscillator.start();
+            setTimeout(() => { oscillator.stop(); audioContext.close(); }, 200);
+        } catch(e) {}
     }
 
     // Загрузка файла
-    document.getElementById('qr-file').addEventListener('change', function(e) {
+    document.getElementById('qrFileInput').addEventListener('change', function(e) {
         const file = e.target.files[0];
         if (!file) return;
 
@@ -177,54 +233,27 @@
         reader.onload = function(event) {
             const img = new Image();
             img.onload = function() {
-                // Пробуем несколько размеров для улучшения распознавания
-                const sizes = [
-                    { width: 800, height: 600 },
-                    { width: 1200, height: 900 },
-                    { width: 1600, height: 1200 }
-                ];
+                const canvas = document.createElement('canvas');
+                const ctx = canvas.getContext('2d');
+                canvas.width = img.width;
+                canvas.height = img.height;
+                ctx.drawImage(img, 0, 0);
 
-                let qrData = null;
+                const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                const code = jsQR(imageData.data, canvas.width, canvas.height, {
+                    inversionAttempts: "dontInvert",
+                });
 
-                for (const size of sizes) {
-                    const canvas = document.createElement('canvas');
-                    const context = canvas.getContext('2d');
-
-                    // Сохраняем пропорции
-                    const ratio = Math.min(size.width / img.width, size.height / img.height);
-                    canvas.width = img.width * ratio;
-                    canvas.height = img.height * ratio;
-
-                    context.drawImage(img, 0, 0, canvas.width, canvas.height);
-
-                    const imageData = context.getImageData(0, 0, canvas.width, canvas.height);
-                    const code = jsQR(imageData.data, canvas.width, canvas.height);
-
-                    if (code) {
-                        qrData = code.data;
-                        break;
-                    }
-                }
-
-                if (qrData) {
-                    document.getElementById('file-result').style.display = 'block';
-                    processQRFileText(qrData);
+                if (code) {
+                    onScanSuccess(code.data);
                 } else {
-                    // Пробуем с оригинальным размером
-                    const canvas = document.createElement('canvas');
-                    const context = canvas.getContext('2d');
-                    canvas.width = img.width;
-                    canvas.height = img.height;
-                    context.drawImage(img, 0, 0);
-
-                    const imageData = context.getImageData(0, 0, canvas.width, canvas.height);
-                    const code = jsQR(imageData.data, canvas.width, canvas.height);
-
-                    if (code) {
-                        document.getElementById('file-result').style.display = 'block';
-                        processQRFileText(code.data);
+                    const codeInverted = jsQR(imageData.data, canvas.width, canvas.height, {
+                        inversionAttempts: "attemptBoth",
+                    });
+                    if (codeInverted) {
+                        onScanSuccess(codeInverted.data);
                     } else {
-                        alert('QR-код не найден на изображении.\n\nСоветы:\n1. Сфотографируйте QR-код крупно и чётко\n2. Держите телефон прямо над кодом\n3. Убедитесь, что код хорошо освещён');
+                        alert('QR-код не найден на фото.\n\nПопробуйте:\n- Сфотографировать крупнее\n- Убедиться, что код хорошо освещён\n- Держать камеру прямо');
                     }
                 }
             };
@@ -233,43 +262,15 @@
         reader.readAsDataURL(file);
     });
 
-        function processQRFileText(decodedText) {
-        console.log('Распознанный текст:', decodedText);
-
-        // Пробуем разные форматы QR-кода
-        let urlMatch = decodedText.match(/URL:(http:\/\/[^\s]+)/);
-        let invMatch = decodedText.match(/INV:([^\n]+)/);
-        let nameMatch = decodedText.match(/NAME:([^\n]+)/);
-
-        // Если QR содержит прямую ссылку
-        if (!urlMatch && decodedText.startsWith('http')) {
-            urlMatch = [null, decodedText];
-        }
-
-        // Если QR содержит только инвентарный номер
-        if (!urlMatch && !invMatch) {
-            invMatch = [null, decodedText.trim()];
-        }
-
-        let resultHtml = '';
-        if (invMatch) resultHtml += '<strong>Инв. номер:</strong> ' + invMatch[1] + '<br>';
-        if (nameMatch) resultHtml += '<strong>Название:</strong> ' + nameMatch[1];
-
-        document.getElementById('file-result').querySelector('.alert').innerHTML =
-            '<i class="bi bi-check-circle"></i> QR-код распознан!<br>' + resultHtml;
-
-        if (urlMatch) {
-            const url = urlMatch[1].replace('127.0.0.1', window.location.hostname);
-            document.getElementById('open-equipment-file').href = url;
-            // Автооткрытие через 1.5 секунды
-            setTimeout(() => { window.location.href = url; }, 1500);
-        } else if (invMatch) {
-            // Ищем оборудование по инвентарному номеру
-            const searchUrl = '/equipment/?q=' + encodeURIComponent(invMatch[1]);
-            document.getElementById('open-equipment-file').href = searchUrl;
-        }
+    // Регистрация Service Worker
+    if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function() {
+            navigator.serviceWorker.register('/static/sw.js').then(function(reg) {
+                console.log('SW зарегистрирован:', reg.scope);
+            }).catch(function(err) {
+                console.log('SW ошибка:', err);
+            });
+        });
     }
 </script>
-<!-- Библиотека для распознавания QR с фото -->
-<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
 {% endblock %}
