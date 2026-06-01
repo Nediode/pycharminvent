@@ -40,4 +40,9 @@ urlpatterns = [
     path('audits/<int:audit_id>/check/<int:item_id>/', views.audit_check, name='audit-check'),
 
     path('reports/', views.ReportView.as_view(), name='reports'),
+
+    path('equipment/import/', views.ImportExcelView.as_view(), name='import-excel'),
+
+    path('equipment/import/', views.ImportExcelView.as_view(), name='import-excel'),
+    path('equipment/import/process/', views.ImportExcelProcessView.as_view(), name='import-process'),
     ]

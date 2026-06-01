@@ -109,6 +109,7 @@ class EquipmentLog(models.Model):
         ('checkin', 'Возврат'),
         ('status_change', 'Изменение статуса'),
         ('update', 'Обновление данных'),
+        ('import', 'Импорт из Excel'),
     )
 
     equipment = models.ForeignKey(Equipment, on_delete=models.CASCADE, related_name='logs')

@@ -18,7 +18,9 @@ from django.contrib.admin.views.decorators import staff_member_required
 from django.utils.decorators import method_decorator
 from django.db.models import Q, Count, Sum
 from .models import Equipment, Category, EquipmentLog, Employee, EquipmentRequest, InventoryAudit, InventoryAuditItem
-
+import os
+from django.http import JsonResponse
+import json
 
 class DashboardView(LoginRequiredMixin, TemplateView):
     template_name = 'inventory/dashboard.html'
@@ -577,3 +579,231 @@ class ReportView(LoginRequiredMixin, TemplateView):
         ).order_by('-timestamp')[:20]
 
         return context
+
+
+class ImportExcelView(LoginRequiredMixin, View):
+#Загрузка файла и предпросмотр с сопоставлением колонок
+    template_name = 'inventory/import_excel.html'
+
+    def get(self, request):
+        return render(request, self.template_name, {
+            'step': 1,
+            'columns': ['name', 'inventory_number', 'serial_number', 'category', 'location', 'purchase_date', 'cost',
+                        'notes']
+        })
+
+    def post(self, request):
+        excel_file = request.FILES.get('excel_file')
+        if not excel_file:
+            messages.error(request, 'Файл не выбран!')
+            return redirect('import-excel')
+
+        if not excel_file.name.endswith(('.xlsx', '.xls')):
+            messages.error(request, 'Поддерживаются только файлы Excel (.xlsx, .xls)!')
+            return redirect('import-excel')
+
+        try:
+            # Сохраняем файл временно
+            import tempfile
+            import os
+
+            temp_dir = tempfile.gettempdir()
+            file_path = os.path.join(temp_dir, f'import_{request.user.id}_{excel_file.name}')
+
+            with open(file_path, 'wb+') as f:
+                for chunk in excel_file.chunks():
+                    f.write(chunk)
+
+            # Читаем первые 10 строк для предпросмотра
+            wb = openpyxl.load_workbook(file_path, read_only=True)
+            ws = wb.active
+
+            preview_rows = []
+            headers = []
+
+            for i, row in enumerate(ws.iter_rows(max_row=11, values_only=True)):
+                row_data = [str(cell) if cell is not None else '' for cell in row]
+                if i == 0:
+                    headers = row_data
+                else:
+                    preview_rows.append(row_data)
+
+            wb.close()
+
+            # Сохраняем путь к файлу и заголовки в сессии
+            request.session['import_file_path'] = file_path
+            request.session['import_headers'] = headers
+            request.session['import_total_rows'] = len(preview_rows)
+            request.session['import_file_name'] = excel_file.name
+
+            return render(request, self.template_name, {
+                'step': 2,
+                'headers': headers,
+                'preview_rows': preview_rows,
+                'file_name': excel_file.name,
+                'columns': [
+                    {'value': 'name', 'label': 'Наименование'},
+                    {'value': 'inventory_number', 'label': 'Инвентарный номер'},
+                    {'value': 'serial_number', 'label': 'Серийный номер'},
+                    {'value': 'category', 'label': 'Категория'},
+                    {'value': 'location', 'label': 'Местоположение'},
+                    {'value': 'purchase_date', 'label': 'Дата покупки'},
+                    {'value': 'cost', 'label': 'Стоимость'},
+                    {'value': 'notes', 'label': 'Примечания'},
+                    {'value': 'skip', 'label': '-- Пропустить --'},
+                ]
+            })
+
+        except Exception as e:
+            messages.error(request, f'Ошибка при чтении файла: {str(e)}')
+            return redirect('import-excel')
+
+
+class ImportExcelProcessView(LoginRequiredMixin, View):
+#Импорт с сопоставлением колонок, потоковой обработкой и логированием
+
+    def post(self, request):
+        file_path = request.session.get('import_file_path')
+        headers = request.session.get('import_headers')
+
+        if not file_path or not os.path.exists(file_path):
+            messages.error(request, 'Файл не найден. Загрузите заново.')
+            return redirect('import-excel')
+
+        # Получаем сопоставление колонок из формы
+        mapping = {}
+        field_list = ['name', 'inventory_number', 'serial_number', 'category',
+                      'location', 'purchase_date', 'cost', 'notes']
+
+        for field in field_list:
+            col_index = request.POST.get(f'map_{field}')
+            if col_index and col_index != 'skip':
+                mapping[field] = int(col_index)
+
+        if 'name' not in mapping or 'inventory_number' not in mapping:
+            messages.error(request, 'Поля "Наименование" и "Инвентарный номер" обязательны!')
+            return redirect('import-excel')
+
+        try:
+            # Потоковое чтение (read_only=True — не загружает весь файл в память)
+            wb = openpyxl.load_workbook(file_path, read_only=True)
+            ws = wb.active
+
+            imported = 0
+            skipped = 0
+            errors = []
+            imported_equipment = []
+
+            for row_num, row in enumerate(ws.iter_rows(min_row=2, values_only=True), start=2):
+                if not row or not any(row):
+                    continue
+
+                try:
+                    # Извлекаем данные согласно сопоставлению
+                    data = {}
+                    for field, col_idx in mapping.items():
+                        if col_idx < len(row) and row[col_idx] is not None:
+                            data[field] = str(row[col_idx]).strip()
+                        else:
+                            data[field] = ''
+
+                    if not data.get('name'):
+                        continue
+
+                    inv_number = data.get('inventory_number', '')
+
+                    # Проверка на дубликат
+                    if inv_number and Equipment.objects.filter(inventory_number=inv_number).exists():
+                        skipped += 1
+                        continue
+
+                    # Создаём или находим категорию
+                    category = None
+                    category_name = data.get('category', '')
+                    if category_name:
+                        category, _ = Category.objects.get_or_create(name=category_name)
+
+                    # Парсим дату
+                    purchase_date = None
+                    if data.get('purchase_date'):
+                        try:
+                            from datetime import datetime
+                            purchase_date = datetime.strptime(data['purchase_date'], '%d.%m.%Y').date()
+                        except:
+                            try:
+                                purchase_date = datetime.strptime(data['purchase_date'], '%Y-%m-%d').date()
+                            except:
+                                pass
+
+                    # Парсим стоимость
+                    cost = None
+                    if data.get('cost'):
+                        try:
+                            cost = float(data['cost'].replace(',', '.').replace(' ', ''))
+                        except:
+                            pass
+
+                    # Создаём оборудование
+                    equipment = Equipment.objects.create(
+                        name=data['name'],
+                        inventory_number=inv_number or f'IMP-{row_num}',
+                        serial_number=data.get('serial_number', ''),
+                        category=category,
+                        location=data.get('location', ''),
+                        purchase_date=purchase_date,
+                        cost=cost,
+                        notes=data.get('notes', ''),
+                        status='in_stock'
+                    )
+
+                    # Генерируем QR-код
+                    try:
+                        from .utils import generate_qr_code
+                        generate_qr_code(equipment)
+                        equipment.save()
+                    except:
+                        pass
+
+                    imported_equipment.append(equipment)
+                    imported += 1
+
+                except Exception as e:
+                    errors.append(f'Строка {row_num}: {str(e)}')
+
+            wb.close()
+
+
+            # Логирование импорта — отдельная запись для каждого оборудования
+            if imported > 0:
+                for equipment in imported_equipment:
+                    EquipmentLog.objects.create(
+                        equipment=equipment,
+                        user=request.user,
+                        action='import',
+                        new_status='in_stock',
+                        notes=f'Импортировано из Excel-файла. Файл: {request.session.get("import_file_name", "неизвестен")}'
+                    )
+
+            # Удаляем временный файл
+            try:
+                os.remove(file_path)
+            except:
+                pass
+
+            # Очищаем сессию
+            request.session.pop('import_file_path', None)
+            request.session.pop('import_headers', None)
+
+            if imported > 0:
+                messages.success(request,
+                                 f'✅ Успешно импортировано: {imported} записей. Пропущено (дубликаты): {skipped}.')
+            if errors:
+                messages.warning(request, f'⚠️ Ошибки при импорте: {"; ".join(errors[:3])}')
+            if imported == 0 and skipped == 0:
+                messages.error(request,
+                               '❌ Не удалось импортировать ни одной записи. Проверьте формат файла и сопоставление колонок.')
+
+        except Exception as e:
+            messages.error(request, f'Ошибка при обработке файла: {str(e)}')
+
+        return redirect('equipment-list')
